@@ -1,0 +1,39 @@
+{
+	"branches": [
+		"+([0-9])?(.{+([0-9]),x}).x",
+		"main",
+		"next",
+		"next-major",
+		{ "name": "beta", "prerelease": true },
+		{ "name": "alpha", "prerelease": true }
+	],
+	"plugins": [
+		[
+			"@semantic-release/exec",
+			{
+				"verifyConditionsCmd": "npm run build && node prepare-package.mjs"
+			}
+		],
+		"@semantic-release/commit-analyzer",
+		"@semantic-release/release-notes-generator",
+		"@semantic-release/changelog",
+		[
+			"@semantic-release/exec",
+			{
+				"prepareCmd": "npm pack ./dist"
+			}
+		],
+		[
+			"@semantic-release/npm",
+			{
+				"pkgRoot": "./dist"
+			}
+		],
+		[
+			"@semantic-release/github",
+			{
+				"assets": "./parallel-task-runner-*.tgz"
+			}
+		]
+	]
+}
