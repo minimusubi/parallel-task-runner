@@ -128,7 +128,7 @@ export default class TaskQueue extends EventEmitter<{
 
 	/**
 	 *
-	 * @returns a promise that resolves once the queue is idle.
+	 * @returns a promise that resolves once there are no currently running tasks. However, there may still be pending tasks waiting to run.
 	 */
 	waitForIdle() {
 		return new Promise<IdleEventDetail>((resolve) => {

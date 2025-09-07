@@ -17,14 +17,16 @@ This package is a simple and flexible parallel task queue for promise-based jobs
 2. [Usage](#usage)
 	1. [Error Handling](#error-handling)
 3. [API](#api)
-	1. [`new TaskQueue(config)`](#new-taskqueueconfig)
-	2. [`queue.push(...tasks)`](#queuepushtasks)
-	3. [`queue.unshift(...tasks)`](#queueunshifttasks)
-	4. [`queue.clear()`](#queueclear)
-	5. [`queue.waitForIdle()`](#queuewaitforidle)
-	6. [Events](#events)
-		1. [`idle` event](#idle-event)
-		2. [`error` event](#error-event)
+	1. [Constructor](#constructor)
+		1. [`new TaskQueue(config?: TaskQueueConfig)`](#new-taskqueueconfig-taskqueueconfig)
+	2. [Methods](#methods)
+		1. [`queue.push(...tasks: Runnable[]): void`](#queuepushtasks-runnable-void)
+		2. [`queue.unshift(...tasks: Runnable[]): void`](#queueunshifttasks-runnable-void)
+		3. [`queue.clear(): void`](#queueclear-void)
+		4. [`queue.waitForIdle(): Promise<IdleEventDetail>`](#queuewaitforidle-promiseidleeventdetail)
+	3. [Events](#events)
+		1. [`idle: (detail: IdleEventDetail)`](#idle-detail-idleeventdetail)
+		2. [`error: (error: unknown, job: JobInfo)`](#error-error-unknown-job-jobinfo)
 4. [License](#license)
 
 ## Installation
@@ -59,13 +61,20 @@ queue.push(
 You can listen for events to know when the queue is idle or when a task has failed.
 
 ```javascript
-queue.on('idle', () => {
-	console.log('All tasks finished!');
+queue.on('idle', ({ pendingTasks }) => {
+	console.log(`The queue is now idle. Pending tasks: ${pendingTasks}`);
 });
-
 queue.on('error', (error, job) => {
-	console.error(`Job failed:`, job.task, error);
+	console.warn(`Task failed:`, job.task);
+	console.error(`Error:`, error);
 });
+```
+
+The idle event also has a promise-based version.
+
+```javascript
+const { pendingTasks } = await queue.waitForIdle();
+console.log(`The queue is now idle. Pending tasks: ${pendingTasks}`);
 ```
 
 ### Error Handling
@@ -91,7 +100,9 @@ queue.push(() => {
 
 ## API
 
-### `new TaskQueue(config)`
+### Constructor
+
+#### `new TaskQueue(config?: TaskQueueConfig)`
 
 Creates a new task queue.
 
@@ -106,66 +117,46 @@ Creates a new task queue.
 - `retryDelay` (optional, default: `0`)
     - The time, in ms, to delay a retry attempt. The total delay will be at least `retryDelay + delay`.
 
-### `queue.push(...tasks)`
+### Methods
 
-Appends new tasks to the end of the queue.
+#### `queue.push(...tasks: Runnable[]): void`
 
-- `tasks`: New tasks to run. A task is a function that returns a promise or `void`.
-
-### `queue.unshift(...tasks)`
-
-Inserts new tasks at the front of the queue.
+Schedules new tasks by appending them to the end of the queue.
 
 - `tasks`: New tasks to run. A task is a function that returns a promise or `void`.
 
-### `queue.clear()`
+#### `queue.unshift(...tasks: Runnable[]): void`
+
+Schedules new tasks by inserting them at the front of the queue.
+
+- `tasks`: New tasks to run. A task is a function that returns a promise or `void`.
+
+#### `queue.clear(): void`
 
 Clears the queue, removing all pending (unstarted) tasks. Does not stop any tasks that have already started.
 
-### `queue.waitForIdle()`
+#### `queue.waitForIdle(): Promise<IdleEventDetail>`
 
-Returns a promise that resolves once the queue is idle.
+A promise-based version of the [`idle` event](#idle-detail-idleeventdetail). Returns a promise that resolves once there are no currently running tasks. However, there may still be pending tasks waiting to run. For more details, see the [`idle` event](#idle-detail-idleeventdetail).
 
 ### Events
 
-- `idle`: Emitted when the queue is idle (no active or pending tasks).
-- `error`: Emitted when a task fails after all retry attempts.
+- [`idle`](#idle-detail-idleeventdetail): Emitted when the queue is idle (no active tasks). However, there may still be pending tasks waiting to run.
+- [`error`](#error-error-unknown-job-jobinfo): Emitted when a task fails after all retry attempts.
 
-#### `idle` event
+#### `idle: (detail: IdleEventDetail)`
 
-The `idle` event is emitted when there are no tasks currently running. The event passes an object with a `pendingTasks` property, which indicates the number of tasks still in the queue. This may not be zero, for example, when there are queued tasks that are being delayed.
+Emitted when there are no currently running tasks. However, there may still be pending tasks waiting to run. For example, with `delay` set to 500 ms, if two tasks are added and the first task only takes 100ms to run, then the queue will be idle for 400ms. The event provides an object with a `pendingTasks` property, which indicates the number of scheduled tasks in the queue.
 
-```javascript
-queue.on('idle', ({ pendingTasks }) => {
-	console.log(`The queue is now idle. Pending tasks: ${pendingTasks}`);
-});
+#### `error: (error: unknown, job: JobInfo)`
 
-// This will resolve after all tasks have been processed and the queue is idle.
-await queue.waitForIdle();
-console.log('All tasks have been completed.');
-```
-
-#### `error` event
-
-The `error` event is emitted when a task fails after all retry attempts have been exhausted. The event provides the `error` thrown by the task and a `job` object containing metadata about the failed task.
+Emitted when a task fails after all retry attempts have been exhausted. The event provides the `error` thrown by the task and a `job` object containing metadata about the failed task.
 
 The `job` object has the following properties:
 
 - `task`: The original task function that failed.
 - `retriesLeft`: The number of retries remaining for this task (will always be `0`).
 - `delayUntil`: The timestamp when the last retry was scheduled.
-
-```javascript
-queue.on('error', (error, job) => {
-	console.error(`Task failed after all retries:`, error);
-	console.log('Failed job info:', job);
-});
-
-// Example of a task that will always fail
-queue.push(() => {
-	throw new Error('This task was destined to fail!');
-});
-```
 
 ## License
 
