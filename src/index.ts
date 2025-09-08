@@ -43,6 +43,7 @@ export type TaskQueueConfig = {
 
 export default class TaskQueue extends EventEmitter<{
 	idle: [detail: IdleEventDetail];
+	empty: [];
 	error: [error: unknown, info: JobInfo];
 }> {
 	#config: Required<TaskQueueConfig>;
@@ -142,6 +143,22 @@ export default class TaskQueue extends EventEmitter<{
 		});
 	}
 
+	/**
+	 *
+	 * @returns a promise that resolves once there are no currently running tasks and the queue is empty.
+	 */
+	waitForEmpty() {
+		return new Promise<void>((resolve) => {
+			if (this.#activeWorkers === 0 && this.#queue.length === 0) {
+				resolve();
+			} else {
+				this.once('empty', () => {
+					resolve();
+				});
+			}
+		});
+	}
+
 	#getTimeUntilNextJob() {
 		const now = Date.now();
 		let startTime = Infinity;
@@ -222,6 +239,10 @@ export default class TaskQueue extends EventEmitter<{
 
 		if (this.#activeWorkers === 0) {
 			this.emit('idle', { pendingTasks: this.#queue.length });
+
+			if (this.#queue.length === 0) {
+				this.emit('empty');
+			}
 		}
 	}
 }

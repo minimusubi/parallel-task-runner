@@ -9,7 +9,7 @@ This package is a simple and flexible parallel task queue for promise-based jobs
 - **Delayed Execution:** Introduce a delay between the start of each task.
 - **Automatic Retries:** Automatically retry tasks that fail.
 - **Promise-based:** Works with promise-returning functions.
-- **Event-friendly:** Emits events for `idle` and `error` states.
+- **Event-friendly:** Emits events for `idle`, `empty`, and `error` states.
 
 ## Table of Contents<!-- omit from toc -->
 
@@ -24,9 +24,11 @@ This package is a simple and flexible parallel task queue for promise-based jobs
 		2. [`queue.unshift(...tasks: Runnable[]): void`](#queueunshifttasks-runnable-void)
 		3. [`queue.clear(): void`](#queueclear-void)
 		4. [`queue.waitForIdle(): Promise<IdleEventDetail>`](#queuewaitforidle-promiseidleeventdetail)
+		5. [`queue.waitForEmpty(): Promise<void>`](#queuewaitforempty-promisevoid)
 	3. [Events](#events)
 		1. [`idle: (detail: IdleEventDetail)`](#idle-detail-idleeventdetail)
-		2. [`error: (error: unknown, job: JobInfo)`](#error-error-unknown-job-jobinfo)
+		2. [`empty: (void)`](#empty-void)
+		3. [`error: (error: unknown, job: JobInfo)`](#error-error-unknown-job-jobinfo)
 4. [License](#license)
 
 ## Installation
@@ -58,11 +60,14 @@ queue.push(
 );
 ```
 
-You can listen for events to know when the queue is idle or when a task has failed.
+You can listen for events to know when the queue is idle, empty, or when a task has failed.
 
 ```javascript
 queue.on('idle', ({ pendingTasks }) => {
 	console.log(`The queue is now idle. Pending tasks: ${pendingTasks}`);
+});
+queue.on('empty', () => {
+	console.log('All tasks have been run.');
 });
 queue.on('error', (error, job) => {
 	console.warn(`Task failed:`, job.task);
@@ -70,11 +75,14 @@ queue.on('error', (error, job) => {
 });
 ```
 
-The idle event also has a promise-based version.
+The idle and empty events also have promise-based versions.
 
 ```javascript
 const { pendingTasks } = await queue.waitForIdle();
 console.log(`The queue is now idle. Pending tasks: ${pendingTasks}`);
+
+await queue.waitForEmpty();
+console.log('All tasks have been run.');
 ```
 
 ### Error Handling
@@ -139,14 +147,23 @@ Clears the queue, removing all pending (unstarted) tasks. Does not stop any task
 
 A promise-based version of the [`idle` event](#idle-detail-idleeventdetail). Returns a promise that resolves once there are no currently running tasks. However, there may still be pending tasks waiting to run. For more details, see the [`idle` event](#idle-detail-idleeventdetail).
 
+#### `queue.waitForEmpty(): Promise<void>`
+
+A promise-based version of the [`idle` event](#error-error-unknown-job-jobinfo). Returns a promise that resolves once there are no currently running tasks and the queue is empty.
+
 ### Events
 
 - [`idle`](#idle-detail-idleeventdetail): Emitted when the queue is idle (no active tasks). However, there may still be pending tasks waiting to run.
+- [`empty`](#empty-void): Emitted when the queue is idle and there are no pending tasks left.
 - [`error`](#error-error-unknown-job-jobinfo): Emitted when a task fails after all retry attempts.
 
 #### `idle: (detail: IdleEventDetail)`
 
 Emitted when there are no currently running tasks. However, there may still be pending tasks waiting to run. For example, with `delay` set to 500 ms, if two tasks are added and the first task only takes 100ms to run, then the queue will be idle for 400ms. The event provides an object with a `pendingTasks` property, which indicates the number of scheduled tasks in the queue.
+
+#### `empty: (void)`
+
+Emitted when there are no currently running tasks and the queue is empty.
 
 #### `error: (error: unknown, job: JobInfo)`
 
